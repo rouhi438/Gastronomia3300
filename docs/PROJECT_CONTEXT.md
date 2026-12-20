@@ -80,7 +80,7 @@ The following features have been implemented or corrected:
 - Order-loss prevention and durable operational alerts
 - Admin accounting report (original summary version merged into `main`)
 - Admin orders pagination, detailed accounting and optional A4 confirmation printing
-  (pushed on `feature/admin-orders-report-a4`, see Section 8 for release status)
+  (merged in PR #55, see Section 8)
 - Admin portal isolation deployed to Production
 - OAuth profile continuity and paid-order fallback deployed to Production
 - Icon-based admin Store Status control deployed to Production
@@ -88,9 +88,9 @@ The following features have been implemented or corrected:
 - Removal of customer comments from the compact admin order list only
 - Menu category icon and translation-key corrections
 - Production menu price corrections completed on 2026-08-27
-- Discount campaigns and discounted checkout implemented on `feature/discount-campaigns`; Preview testing in progress, not merged or deployed to Production
+- Discount campaigns and discounted checkout merged in PR #54
 
-**Store closures and cart updates on `feature/store-closure-notice` (local)**
+**Store closures and cart updates merged in PR #56**
 
 - Planned store closures with inclusive date ranges
 - Bilingual customer closure notices for Danish and English
@@ -106,25 +106,28 @@ Before changing any completed area, inspect the current code and verify existing
 
 ### Store closure notices — 2026-12-20
 
-| Stage | Last verified state |
+**PR #56 merged into `main` at `eda4112`.** The local checkout fast-forwarded
+from `b107944` to `eda4112`. Git showed a clean working tree with `HEAD`,
+`main` and `origin/main` at the same commit. The merge changed 19 files.
+
+| Stage | Recorded outcome |
 | --- | --- |
-| Local branch | `feature/store-closure-notice`. The last Git snapshot showed 11 modified files and 5 untracked paths before this documentation update. |
-| Local checks | TypeScript, `git diff --check` and the production build passed. Lint and a check of the staged diff remain outstanding. |
-| Supabase Preview | The planned-closure table was created manually. RLS and the database constraints were verified. |
-| Git and Vercel Preview | No feature commit, push or deployed Preview test has been confirmed for this branch. |
-| Main and Production | Merge, Production migration and deployment remain unconfirmed. Obtain approval before release. |
+| Branch | `feature/store-closure-notice` was pushed with `d0e5493` (admin lint fixes) and `b3f57e4` (closures, cart, migration and documentation). |
+| Local checks | Lint, TypeScript and Git whitespace checks passed. The local build passed before the final lint fixes. |
+| Preview | Vercel reported Ready for `b3f57e4`. The Preview database and customer workflow were exercised separately. |
+| Supabase Production | The operator reported successful SQL execution of the migration from `b3f57e4` before merge. |
+| Vercel Production | The operator reported the release step complete. The last Vercel screenshot predates PR #56. A Ready status for `eda4112` and a live customer check were not independently observed. |
 
-See [Section 9](#9-store-closure-notices-and-planned-closures) for closure
-rules, checkout behaviour, verification and recovery.
+See [Section 9](#9-store-closure-notices-and-planned-closures) for verified
+behaviour, operational guidance and recovery. The Preview test dates do
+not establish a real restaurant holiday schedule.
 
-### Admin reports and A4 printing — 2026-11-13
+### Earlier releases
 
-The last shared Git checkpoint for `feature/admin-orders-report-a4` showed a
-clean working tree synchronized with the remote at `b07c1a0`. The branch
-includes the accounting summary and detail modes in `32b6dcd` and the
-documentation update in `b07c1a0`. Two-page A4 printing was verified in
-Vercel Preview. A merge and Production rollout have not been confirmed.
-See Section 8 for the print rules and remaining checks.
+| PR | Feature | Production deployment shown in Vercel |
+| --- | --- | --- |
+| #55 | Admin orders, detailed accounting and A4 printing | `b107944` · Ready · 2026-11-14 |
+| #54 | Discount campaigns and checkout discounts | `8f68a2e` · Ready · 2026-10-16 |
 
 ### Main
 
@@ -250,11 +253,11 @@ Status at the time of this update:
 - The Production admin order list and an existing order receipt passed the smoke test.
 - Verification with the next real Production order remains pending.
 
-### Discount campaigns and checkout discounts (Preview only)
+### Discount campaigns and checkout discounts
 
-Branch: `feature/discount-campaigns` (NOT merged to `main`)
-
-Status as of 2026-10-16:
+`feature/discount-campaigns` merged in PR #54. Vercel recorded a Ready
+Production deployment for `8f68a2e`. The notes below describe the earlier
+Preview work on 2026-10-16.
 
 - Initial complete feature committed and pushed on the feature branch as `902f312`.
 - Vercel Preview deployment for that commit reached Ready.
@@ -265,11 +268,9 @@ Status as of 2026-10-16:
   exercised in Vercel Preview. The discounted order was persisted, shown on the
   customer order detail, accepted by the administrator, and shown in the admin
   receipt and 58 mm browser print preview.
-- The follow-up new-order card breakdown and print-label changes are currently
-  **local, uncommitted and not yet deployed to Preview**. TypeScript and
-  `git diff --check` passed; browser retesting remains pending.
-- No changes from this feature have been merged into `main` or applied to
-  Production.
+- The subsequent new-order breakdown and print-label changes passed
+  TypeScript and whitespace checks locally. The original test record did
+  not include a separate browser retest of those changes.
 
 #### Database migrations and security
 
@@ -282,10 +283,10 @@ Status as of 2026-10-16:
   percentage independently of later campaign edits.
 - `orders` records `discount_campaign_id`, `discount_code`,
   `discount_percent`, and `discount_amount` at the time of payment confirmation.
-- Migrations were applied and registered in **Supabase Preview only**.
-- The local Supabase CLI is still linked to the **Production** project: do not
-  run `supabase db push`, `migration repair`, or other mutating CLI commands
-  until project linking has been explicitly confirmed and corrected.
+- Preview migration registration was verified. The Vercel deployment list
+  does not establish the contents of Production migration history.
+- The CLI link observed during Preview work pointed to another project.
+  Confirm the target before using any command that changes a remote database.
 
 #### Business rules and implementation
 
@@ -311,9 +312,7 @@ Status as of 2026-10-16:
   `components/OrderReceipt.tsx`. Compact profile order-history rows intentionally
   remain unchanged; full discount details appear in `View Order`.
 
-#### Follow-up UI changes awaiting commit and Preview verification
-
-Files changed locally:
+#### Follow-up UI changes recorded during development
 
 - `app/(admin)/admin/new-order/detail/page.tsx` adds order financial fields
   and an item-level summary below the products: `Varer i alt`, optional
@@ -328,21 +327,13 @@ The admin new-order page fetches from `/api/admin/orders`, which selects order
 columns with `*`. It displays stored order amounts rather than recalculating
 campaign discounts. Do not change payment calculations to implement the UI.
 
-#### Remaining verification before merge
+#### Discount regression coverage
 
-1. Add and review this documentation update with the three local UI files.
-2. Run `npx tsc --noEmit` and `git diff --check` after all edits.
-3. Commit and push to `feature/discount-campaigns` only; wait for Vercel
-   Preview to reach Ready.
-4. Verify the financial breakdown on a **new pending** discounted order in
-   Vercel Preview. An already accepted order cannot be used to revisit the
-   pending-order card.
-5. Verify the Danish `Rabat` line in the 58 mm browser print preview.
-6. Verify the stored discount snapshot and final-total arithmetic using the
-   **Preview** SQL Editor. Do not expose private order/customer information in
-   documentation or source control.
-7. Review remaining functional tests and environment separation before any
-   explicitly approved merge/Production rollout.
+1. Inspect the financial breakdown of a new pending discounted order in
+   Preview. Accepted orders no longer display the pending-order card.
+2. Check the Danish `Rabat` line in the 58 mm browser print preview.
+3. Compare the stored discount snapshot with the final total in Preview.
+   Keep private customer and order information out of source control.
 
 ## Security and Privacy Rules
 
@@ -861,12 +852,12 @@ Confirm before implementation:
 Do not design a final receipt around an assumed paper width. Keep receipt data
 separate from printer-specific layout and transport.
 
-## 8. Admin Orders, Detailed Accounting and Optional A4 Printing - Feature Branch
+## 8. Admin Orders, Detailed Accounting and Optional A4 Printing
 
-**Branch history · `feature/admin-orders-report-a4`**
-
-A4 printing and the accounting view changes were pushed. The last recorded
-branch tip was `b07c1a0`. Verify merge and Production status independently.
+**Released on 2026-11-14.** PR #55 merged `feature/admin-orders-report-a4`
+into `main` at `b107944`. The feature branch was synchronized at `b07c1a0`.
+Vercel showed Ready for both the accounting Preview at `32b6dcd` and the
+Production merge at `b107944`.
 
 ### Scope and boundaries
 
@@ -1076,7 +1067,7 @@ three pages. The final accepted safety allowance was 24 px.
   Print Preview on Vercel Preview. Confirm coverage of the later accounting
   changes on the deployment corresponding to the updated branch.
 
-### Remaining release checks
+### Admin reporting regression checklist
 
 1. Confirm the branch and deployment revision. Use the Preview database
    and Nets test environment. Keep customer details out of commits, public
@@ -1088,15 +1079,11 @@ three pages. The final accepted safety allowance was 24 px.
 4. Test optional single-page and multi-page A4 confirmations, the existing
    58 mm thermal receipt and automatic printing on order acceptance.
    Verify printer defaults separately.
-5. Check the PR and merge status before further action. Confirm authorization
-   before any outstanding merge or release and record Production checks
-   separately.
-
 ---
 
 ## 9. Store closure notices and planned closures
 
-**2026-12-20 · `feature/store-closure-notice` · Implemented locally**
+**2026-12-20 · PR #56 · Merged into `main` at `eda4112`**
 
 The restaurant can schedule a full closure or stop individual services at short
 notice. Customers can still browse the menu. The server checks availability
@@ -1216,35 +1203,55 @@ The schema is defined in
 
 ### Verification record
 
-| Area | Evidence at the local checkpoint |
+**Local checks.** Next.js 16.2.10 with Turbopack built 45/45 static pages
+and listed the new admin route. Commit `d0e5493` moved the campaign status
+clock out of render, refreshed it every 30 seconds and on focus, and removed
+an unused import from the orders page. After these edits, `npm run lint`,
+`npx tsc --noEmit` and `git diff --check` passed. Both commits passed
+`git diff --cached --check`. The feature commit included 17 files.
+
+**Preview database and application.** SQL inspection confirmed the primary
+key, both check constraints, the exclusion constraint and RLS. Vercel showed
+Ready for `b3f57e4`. The following observations came from Preview with
+the service-hours bypass enabled.
+
+| Scenario | Observed result |
 | --- | --- |
-| Build | `npx tsc --noEmit` and `npm run build` passed. Next.js 16.2.10 generated 45/45 static pages and listed the new admin route. |
-| Git | `git diff --check` passed for tracked changes. The new files still need the staged check. |
-| Supabase Preview | Manual SQL execution succeeded. Inspection confirmed RLS, the primary key, both check constraints and the exclusion constraint. |
-| Local admin | Creation, cancellation, reuse of cancelled dates and active, planned and cancelled cards were observed. Both themes were reviewed. |
-| Local storefront | Screenshots covered the home page and menu, Danish and English notices, mobile emulation and desktop, and light and dark themes. |
-| Returning to normal hours | The local status endpoint returned `closureSource: null` and `status: "closed"` for both services after hours. This sample did not exercise preordering. |
+| No explicit closure | Both services were open in test mode. The service API reported a null closure source for each. |
+| Active three-day closure | Both services returned `closureSource: "planned"` and `status: "closed"`. All three ordering flags were false. The response contained the inclusive date range and both custom messages. |
+| Customer experience | The English menu banner and pickup drawer showed the same custom message. The operator also confirmed the Danish and delivery checks and that payment remained unavailable with the required details filled in. |
+| Cancel active closure | Both services returned to test-mode availability. A future record did not block current orders. |
+| Close pickup only | Pickup returned `closureSource: "service"` and was unavailable until local midnight. Delivery still accepted immediate and scheduled orders. |
+| Close both manually | Both services were unavailable until Copenhagen midnight. The Danish home page displayed the general notice without the previous holiday dates or message. |
 
-### Rollout and recovery
+Local screenshots also covered both themes, desktop and mobile emulation.
+After ordinary hours, the local endpoint returned `closed` with a null source.
+The Preview bypass kept both services open outside normal hours when no
+override applied. These observations do not verify a normal preorder opening
+transition. The separate pause test was deferred. The disabled checkout
+button confirms UI behaviour only. No direct payment request was tested
+during a closure.
 
-1. Run lint, review all staged files including the migration and record the
-   branch commit. Verify the Vercel Preview deployment against the Preview
-   database. Complete the closure checks in **Testing Priorities**.
-2. The Preview migration was applied manually in the SQL editor. The observed
-   CLI link pointed to another project. Verify the target and compare the
-   actual schema and migration history before any future CLI database push.
-   Avoid re-running the create-table statement on a database that has it.
-3. Before an authorized Production release, apply and verify the migration
-   in the intended environment before deploying code that reads the table.
-   A missing table can break service-status requests and checkout preparation.
-4. To end a planned closure, use **Annuller lukning** on that entry. To clear
-   a manual service override, use **Genåbn nu** on the affected service.
-   Check both services at `/api/store/service-status`. If ordering stays
-   unavailable, inspect the remaining sources and ordinary service hours.
-5. For an application rollback, retain the table and closure history while
-   any deployed version depends on them. If older code ignores planned
-   closures, verify ordering restrictions and use existing manual controls
-   where necessary.
+### Production and recovery
+
+1. On 2026-12-20 the operator copied the SQL from the feature commit and
+   reported successful execution in Supabase Production before PR #56
+   merged. Do not replay the create-table script on an existing table.
+   Manual SQL execution may leave CLI migration history out of sync in
+   either environment. Compare the target project, schema and migration
+   history before the next database push.
+2. The database migration creates the feature schema. Register actual
+   business dates separately in Production under **Åbningstider → Planlagt
+   lukning**. Verify the inclusive final day and both messages. Preview
+   records and sample text are test data.
+3. To end a planned closure, use **Annuller lukning** on that entry.
+   To clear a manual override, use **Genåbn nu** for each affected service.
+   If ordering stays unavailable, check `/api/store/service-status` for
+   remaining overrides and the ordinary service schedule.
+4. During an application rollback, retain the table and closure history
+   while any deployed version depends on them. If older code ignores
+   planned closures, verify ordering restrictions and use the manual
+   controls where necessary.
 
 ---
 
@@ -1273,7 +1280,7 @@ Critical automated or manual scenarios include:
 - Sold-out products
 - Mobile menu and checkout
 
-### Closure regression checks for Vercel Preview
+### Reusable closure regression scenarios for Preview
 
 - On a normal day, check the transition to preorder at the configured
   `preorderStart`. The sampled schedule used 10:00 Copenhagen time.
@@ -1302,7 +1309,7 @@ existing tooling. Inspect the test setup before adding a new dependency.
 
 ## Open Decisions and Risks
 
-- The Preview SQL change may be absent from CLI migration history. Compare
+- Manual closure SQL may be absent from CLI history in either environment. Compare
   the linked project, schema, constraints and grants before applying migrations.
   Deploying the app before the table exists can interrupt checkout.
 - An inaccurate admin device clock can mislabel a closure. A stale cart or
@@ -1325,28 +1332,20 @@ existing tooling. Inspect the test setup before adding a new dependency.
 
 ## Next Actions
 
-### Current priority — 2026-12-20
+### After PR #56 — 2026-12-20
 
-1. On `feature/store-closure-notice`, review `git status -sb` and run the
-   repository lint checks. Stage only the intended feature files, migration
-   and `docs/PROJECT_CONTEXT.md`. Review `git diff --cached` and run
-   `git diff --cached --check` to include newly added files.
-2. Commit and push the feature branch after review. Record the commit and
-   confirm the matching Vercel Preview deployment and database target.
-3. Run the closure regression checks above. Record results for preorder,
-   explicit closures, checkout, bilingual copy and the mobile cart.
-4. Follow the Section 9 migration and rollout sequence once approved. Track
-   merge, database changes, deployment and Production checks separately.
-5. For the earlier admin reports branch, check outstanding release evidence
-   against Section 8. Its accounting and documentation commits were pushed.
+1. Record the Production deployment revision and status when available.
+   Local `main` is already synchronized at `eda4112`.
+2. Use the Production admin calendar for the restaurant’s confirmed
+   closure dates. No real holiday dates are confirmed in this record.
+   Only the restaurant operator can confirm the intended schedule.
 
-**Other work from the 2026-10-16 snapshot, requiring status re-verification:**
+### Ongoing maintenance
 
-1. Complete the `feature/discount-campaigns` UI/documentation review, commit
-   and push to the feature branch, then test the new-order card and printed
-   Danish receipt in Vercel Preview.
-2. Verify stored discount snapshots and totals in Supabase **Preview**; finish
-   the remaining discount test cases before requesting any merge approval.
+1. Before the next database migration, reconcile the manual SQL changes
+   with the migration history in each environment.
+2. Keep the closure and discount regression scenarios available for future
+   changes to ordering hours, checkout, receipts or translations.
 3. Confirm the current status of the historical `fix/orders-order-items-rls`
    branch; this document's September 26 status may no longer be current.
 4. Verify payment, order creation, Realtime notification, and acceptance flow
