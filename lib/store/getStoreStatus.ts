@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getActivePlannedClosure } from "@/lib/store/getActivePlannedClosure";
 
 export type StoreOrderingStatus = "open" | "preorder" | "paused" | "closed";
 
@@ -32,7 +33,13 @@ export type StoreServiceStatus = {
   canSchedule: boolean;
 
   message: string;
-
+  closureSource: "global" | "service" | "planned" | null;
+  plannedNotice?: {
+    startDate: string;
+    endDate: string;
+    messageDa: string | null;
+    messageEn: string | null;
+  };
   preorderStart: string;
   openingTime: string;
   closingTime: string;
@@ -116,6 +123,8 @@ function buildServiceStatus(
     overrideUntil: settings.override_until,
 
     overrideReason: settings.override_reason,
+
+    closureSource: null as "global" | "service" | "planned" | null,
   };
 
   /*
@@ -135,7 +144,7 @@ function buildServiceStatus(
       ...base,
 
       status: "closed",
-
+      closureSource: "global",
       canOrder: false,
       canOrderAsap: false,
       canSchedule: false,
@@ -150,7 +159,7 @@ function buildServiceStatus(
       ...base,
 
       status: "paused",
-
+      closureSource: "global",
       canOrder: false,
       canOrderAsap: false,
       canSchedule: false,
@@ -179,7 +188,7 @@ function buildServiceStatus(
         ...base,
 
         status: "paused",
-
+        closureSource: "service",
         canOrder: false,
         canOrderAsap: false,
         canSchedule: false,
@@ -198,7 +207,7 @@ function buildServiceStatus(
         ...base,
 
         status: "closed",
-
+        closureSource: "service",
         canOrder: false,
         canOrderAsap: false,
         canSchedule: false,
@@ -408,7 +417,23 @@ export async function getStoreStatus(): Promise<StoreStatus> {
 
     overrideReason: settings.override_reason,
   };
+  const plannedClosure = await getActivePlannedClosure();
 
+  if (plannedClosure) {
+    const closureMessage =
+      plannedClosure.message_da?.trim() ||
+      "Restauranten holder midlertidigt lukket.";
+
+    return {
+      ...base,
+      status: "closed",
+      canOrder: false,
+      canOrderAsap: false,
+      canSchedule: false,
+      overrideReason: closureMessage,
+      message: closureMessage,
+    };
+  }
   const overrideUntil =
     settings.override_until !== null ? new Date(settings.override_until) : null;
 
@@ -524,7 +549,7 @@ export async function getStoreStatus(): Promise<StoreStatus> {
   };
 }
 
-export async function getStoreServiceStatuses(): Promise<StoreServiceStatuses> {
+async function getActualServiceStatuses(): Promise<StoreServiceStatuses> {
   const supabaseAdmin = createAdminClient();
 
   const { dayOfWeek, currentMinutes } = getCopenhagenTime();
@@ -628,7 +653,7 @@ export async function getStoreServiceStatuses(): Promise<StoreServiceStatuses> {
         new Date(override.override_until).getTime() > now,
     ) ?? null;
 
-  return {
+  const statuses: StoreServiceStatuses = {
     pickup: buildServiceStatus(
       pickupHours,
       typedSettings,
@@ -642,5 +667,98 @@ export async function getStoreServiceStatuses(): Promise<StoreServiceStatuses> {
       currentMinutes,
       deliveryOverride,
     ),
+  };
+
+  const plannedClosure = await getActivePlannedClosure();
+
+  if (!plannedClosure) {
+    return statuses;
+  }
+
+  const closureMessage =
+    plannedClosure.message_da?.trim() ||
+    "Vi holder midlertidigt lukket og glæder os til at byde jer velkommen igen, når vi åbner. Tak for jeres forståelse! ❤️";
+
+  const closureMessageEn =
+    plannedClosure.message_en?.trim() ||
+    "We are temporarily closed and look forward to welcoming you back when we reopen. Thank you for your understanding! ❤️";
+
+  const plannedNotice = {
+    startDate: plannedClosure.start_date,
+    endDate: plannedClosure.end_date,
+    messageDa: closureMessage,
+    messageEn: closureMessageEn,
+  };
+
+  return {
+    pickup: {
+      ...statuses.pickup,
+      status: "closed",
+      canOrder: false,
+      canOrderAsap: false,
+      canSchedule: false,
+      closureSource: "planned",
+      overrideUntil: null,
+      overrideReason: closureMessage,
+      message: closureMessage,
+      plannedNotice,
+    },
+
+    delivery: {
+      ...statuses.delivery,
+      status: "closed",
+      canOrder: false,
+      canOrderAsap: false,
+      canSchedule: false,
+      closureSource: "planned",
+      overrideUntil: null,
+      overrideReason: closureMessage,
+      message: closureMessage,
+      plannedNotice,
+    },
+  };
+}
+
+export async function getStoreServiceStatuses(): Promise<StoreServiceStatuses> {
+  const statuses = await getActualServiceStatuses();
+
+  const previewBypassEnabled =
+    process.env.VERCEL_ENV === "preview" &&
+    process.env.PREVIEW_BYPASS_SERVICE_HOURS === "true";
+
+  if (!previewBypassEnabled) {
+    return statuses;
+  }
+
+  function applyPreviewHours(service: StoreServiceStatus): StoreServiceStatus {
+    // Always respect explicit closures and pauses.
+    if (service.closureSource !== null) {
+      return service;
+    }
+
+    return {
+      ...service,
+      status: "open",
+      canOrder: true,
+      canOrderAsap: true,
+      canSchedule: true,
+      message:
+        service.serviceType === "pickup"
+          ? "Preview test mode: afhentning er åben."
+          : "Preview test mode: levering er åben.",
+      preorderStart: "00:00",
+      openingTime: "00:00",
+      closingTime: "23:59",
+      firstScheduledTime: "00:00",
+      lastScheduledTime: "23:45",
+      slotIntervalMinutes: 15,
+      overrideUntil: null,
+      overrideReason: null,
+    };
+  }
+
+  return {
+    pickup: applyPreviewHours(statuses.pickup),
+    delivery: applyPreviewHours(statuses.delivery),
   };
 }

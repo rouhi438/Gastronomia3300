@@ -535,3 +535,372 @@
         background: var(--bg-card);
     }
 }
+
+/* ===== PLANNED CLOSURES ===== */
+
+.closureList {
+    display: grid;
+    gap: 14px;
+    margin-top: 26px;
+}
+
+.closureCard {
+    --closure-color: #475569;
+    --closure-danger: #c62837;
+
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+    padding: 18px 20px;
+
+    background: var(--bg);
+    color: var(--text-primary);
+
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--closure-color);
+    border-radius: 14px;
+
+    transition:
+        background-color 0.3s ease,
+        border-color 0.3s ease,
+        color 0.3s ease;
+}
+
+/* Status colors */
+
+.closureCard[data-status="Planlagt"] {
+    --closure-color: #2456b8;
+}
+
+.closureCard[data-status="Aktiv"] {
+    --closure-color: #c62837;
+}
+
+.closureCard[data-status="Afsluttet"] {
+    --closure-color: #526174;
+}
+
+.closureCard[data-status="Annulleret"] {
+    --closure-color: #a64b08;
+}
+
+.closureHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.closureDate {
+    font-size: 1rem;
+    font-weight: 750;
+    line-height: 1.4;
+    color: var(--text-primary);
+}
+
+.closureBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    padding: 5px 12px;
+    border-radius: 999px;
+
+    color: var(--closure-color);
+    background: color-mix(in srgb,
+            var(--closure-color) 9%,
+            transparent);
+
+    border: 1px solid color-mix(in srgb,
+            var(--closure-color) 35%,
+            transparent);
+
+    font-size: 0.76rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.closureBadge::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+/* Messages */
+
+.closureMessages {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.closureMessage {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.closureLanguage {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 24px;
+    padding: 3px 6px;
+
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.closureMessage p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    line-height: 1.6;
+
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+/* Actions */
+
+.closureActions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+.cancelClosureButton {
+    min-height: 40px;
+    padding: 9px 16px;
+
+    background: transparent;
+    color: var(--closure-danger);
+    border: 1px solid var(--closure-danger);
+    border-radius: 9px;
+
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition:
+        background-color 180ms ease,
+        color 180ms ease,
+        border-color 180ms ease;
+}
+
+.cancelClosureButton:hover:not(:disabled) {
+    background: #c62837;
+    border-color: #c62837;
+    color: #ffffff;
+}
+
+.cancelClosureButton:focus-visible {
+    outline: 3px solid var(--closure-danger);
+    outline-offset: 3px;
+}
+
+.cancelClosureButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+/* ===== DARK MODE ===== */
+
+:global(.dark) .closureCard {
+    --closure-danger: #ff858e;
+}
+
+:global(.dark) .closureCard[data-status="Planlagt"] {
+    --closure-color: #82b8ff;
+}
+
+:global(.dark) .closureCard[data-status="Aktiv"] {
+    --closure-color: #ff858e;
+}
+
+:global(.dark) .closureCard[data-status="Afsluttet"] {
+    --closure-color: #b0bdcf;
+}
+
+:global(.dark) .closureCard[data-status="Annulleret"] {
+    --closure-color: #ffc078;
+}
+
+/* ===== MOBILE ===== */
+
+@media (max-width: 600px) {
+    .closureList {
+        gap: 12px;
+        margin-top: 22px;
+    }
+
+    .closureCard {
+        padding: 15px 14px;
+        gap: 14px;
+        border-radius: 12px;
+    }
+
+    .closureDate {
+        font-size: 0.92rem;
+    }
+
+    .closureBadge {
+        font-size: 0.72rem;
+        padding: 5px 10px;
+    }
+
+    .closureMessage {
+        gap: 9px;
+    }
+
+    .closureMessage p {
+        font-size: 0.84rem;
+    }
+
+    .cancelClosureButton {
+        width: 100%;
+        min-height: 44px;
+    }
+}
+
+/* ===== CLOSURE HISTORY ===== */
+
+.closureHistory {
+    margin-top: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+
+    transition:
+        background-color 0.3s ease,
+        border-color 0.3s ease;
+}
+
+.historySummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    padding: 16px 18px;
+    min-height: 54px;
+
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    font-weight: 700;
+
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+
+    transition: background-color 0.2s ease;
+}
+
+.historySummary::-webkit-details-marker {
+    display: none;
+}
+
+.historySummary:hover {
+    background: color-mix(in srgb,
+            var(--green) 6%,
+            transparent);
+}
+
+.historySummary:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: -3px;
+}
+
+.historyTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.historyCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 26px;
+    height: 24px;
+    padding: 0 8px;
+
+    border-radius: 999px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 750;
+}
+
+.historyArrow {
+    width: 9px;
+    height: 9px;
+    margin-right: 4px;
+
+    border-right: 2px solid var(--text-secondary);
+    border-bottom: 2px solid var(--text-secondary);
+
+    transform: rotate(45deg);
+    transition: transform 0.25s ease;
+}
+
+.closureHistory[open] .historyArrow {
+    transform: rotate(225deg);
+}
+
+.closureHistory[open] .historySummary {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.historyContent {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+}
+
+.historyContent .closureCard {
+    background: var(--bg-card);
+}
+
+.closureEmpty {
+    padding: 15px 16px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+    .historySummary {
+        padding: 14px;
+    }
+
+    .historyContent {
+        padding: 10px;
+        gap: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .historyArrow {
+        transition: none;
+    }
+}
