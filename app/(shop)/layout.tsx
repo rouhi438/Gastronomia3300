@@ -3,6 +3,7 @@ import Footer from "@/components/Footer";
 import BottomCartBar from "@/components/BottomCartBar";
 import { CartProvider } from "@/context/CartContext";
 import { CartUIProvider } from "@/context/CartUIContext";
+import StoreClosureNotice from "@/components/StoreClosureNotice";
 import "@/app/globals.css";
 
 export default function ShopLayout({
@@ -25,6 +26,8 @@ export default function ShopLayout({
           }}
         >
           <Header />
+
+          <StoreClosureNotice />
 
           <main style={{ flex: 1 }}>{children}</main>
 

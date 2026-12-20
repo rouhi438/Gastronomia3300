@@ -422,6 +422,7 @@
     "emptyText": "Add something from the menu to get started.",
     "viewMenu": "View menu",
     "order": "Your order",
+    "itemCount": "{count, plural, =1 {# item} other {# items}}",
     "itemsInCart": "{count, plural, =1 {# item in cart.} other {# items in cart.}}",
     "editItem": "Edit {name}",
     "sizes": {

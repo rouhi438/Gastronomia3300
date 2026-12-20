@@ -105,6 +105,7 @@
     "emptyText": "Tilføj noget fra menuen, så vi har noget at arbejde med.",
     "viewMenu": "Se menuen",
     "order": "Din bestilling",
+    "itemCount": "{count, plural, =1 {# vare} other {# varer}}",
     "itemsInCart": "{count, plural, =1 {# vare i kurven.} other {# varer i kurven.}}",
     "editItem": "Rediger {name}",
     "sizes": {

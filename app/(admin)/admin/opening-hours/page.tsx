@@ -33,6 +33,15 @@ type ServiceOverride = {
   updated_at?: string;
 };
 
+type PlannedClosure = {
+  id: string;
+  start_date: string;
+  end_date: string;
+  message_da: string | null;
+  message_en: string | null;
+  is_active: boolean;
+};
+
 type TimeFieldProps = {
   label: string;
   value: string;
@@ -76,6 +85,45 @@ function formatOverrideUntil(value: string) {
   }).format(new Date(value));
 }
 
+const closureDayFormatter = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Copenhagen",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const closurePeriodFormatter = new Intl.DateTimeFormat("da-DK", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+function getCopenhagenDay() {
+  return closureDayFormatter.format(new Date());
+}
+
+function getClosureStatus(closure: PlannedClosure, today: string) {
+  if (!closure.is_active) return "Annulleret";
+
+  if (today < closure.start_date) return "Planlagt";
+
+  if (today > closure.end_date) return "Afsluttet";
+
+  return "Aktiv";
+}
+
+function formatClosurePeriod(startDate: string, endDate: string) {
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+
+  if (startDate === endDate) {
+    return closurePeriodFormatter.format(start);
+  }
+
+  return closurePeriodFormatter.formatRange(start, end);
+}
+
 export default function OpeningHoursPage() {
   const router = useRouter();
 
@@ -96,6 +144,117 @@ export default function OpeningHoursPage() {
   const [overrideSaving, setOverrideSaving] = useState(false);
 
   const [overrideError, setOverrideError] = useState("");
+
+  const [plannedClosures, setPlannedClosures] = useState<PlannedClosure[]>([]);
+
+  const [closureStartDate, setClosureStartDate] = useState("");
+  const [closureEndDate, setClosureEndDate] = useState("");
+
+  const [closureMessageDa, setClosureMessageDa] = useState("");
+  const [closureMessageEn, setClosureMessageEn] = useState("");
+
+  const [closureSaving, setClosureSaving] = useState(false);
+  const [closureLoading, setClosureLoading] = useState(false);
+  const [closureError, setClosureError] = useState("");
+  const [closureSuccess, setClosureSuccess] = useState("");
+
+  const [closureToday, setClosureToday] = useState(getCopenhagenDay);
+
+  const { upcomingClosures, closureHistory } = useMemo(() => {
+    const upcoming: PlannedClosure[] = [];
+    const history: PlannedClosure[] = [];
+
+    for (const closure of plannedClosures) {
+      const status = getClosureStatus(closure, closureToday);
+
+      if (status === "Aktiv" || status === "Planlagt") {
+        upcoming.push(closure);
+      } else {
+        history.push(closure);
+      }
+    }
+
+    upcoming.sort((a, b) => a.start_date.localeCompare(b.start_date));
+
+    history.sort((a, b) => b.start_date.localeCompare(a.start_date));
+
+    return {
+      upcomingClosures: upcoming,
+      closureHistory: history,
+    };
+  }, [plannedClosures, closureToday]);
+
+  useEffect(() => {
+    const refreshDay = () => {
+      setClosureToday(getCopenhagenDay());
+    };
+
+    const interval = window.setInterval(refreshDay, 60_000);
+
+    window.addEventListener("focus", refreshDay);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshDay);
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadPlannedClosures = async () => {
+      setClosureLoading(true);
+      setClosureError("");
+
+      try {
+        const response = await fetch("/api/admin/planned-closures", {
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        if (response.status === 401) {
+          router.replace("/auth");
+          return;
+        }
+
+        if (response.status === 403) {
+          router.replace("/");
+          return;
+        }
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(
+            data?.error || "Kunne ikke hente planlagte lukninger.",
+          );
+        }
+
+        if (!controller.signal.aborted) {
+          setPlannedClosures(
+            Array.isArray(data?.closures) ? data.closures : [],
+          );
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        setClosureError(
+          error instanceof Error
+            ? error.message
+            : "Kunne ikke hente planlagte lukninger.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setClosureLoading(false);
+        }
+      }
+    };
+
+    void loadPlannedClosures();
+
+    return () => controller.abort();
+  }, [router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -424,6 +583,192 @@ export default function OpeningHoursPage() {
     );
   }
 
+  function renderClosureCard(closure: PlannedClosure) {
+    const status = getClosureStatus(closure, closureToday);
+
+    const canCancel = status === "Aktiv" || status === "Planlagt";
+
+    const period = formatClosurePeriod(closure.start_date, closure.end_date);
+
+    return (
+      <article
+        key={closure.id}
+        className={styles.closureCard}
+        data-status={status}
+      >
+        <div className={styles.closureHeader}>
+          <strong className={styles.closureDate}>{period}</strong>
+
+          <span className={styles.closureBadge}>{status}</span>
+        </div>
+
+        <div className={styles.closureMessages}>
+          <div className={styles.closureMessage}>
+            <span className={styles.closureLanguage}>DA</span>
+
+            <p lang="da">
+              {closure.message_da?.trim() || "Standardbesked anvendes"}
+            </p>
+          </div>
+
+          <div className={styles.closureMessage}>
+            <span className={styles.closureLanguage}>EN</span>
+
+            <p lang="en">
+              {closure.message_en?.trim() || "Default message applies"}
+            </p>
+          </div>
+        </div>
+
+        {canCancel && (
+          <div className={styles.closureActions}>
+            <button
+              type="button"
+              className={styles.cancelClosureButton}
+              disabled={closureSaving}
+              aria-label={`Annuller lukning ${period}`}
+              onClick={() => void handleCancelPlannedClosure(closure.id)}
+            >
+              Annuller lukning
+            </button>
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  async function handleSavePlannedClosure() {
+    if (closureSaving) return;
+
+    setClosureError("");
+    setClosureSuccess("");
+
+    if (
+      !closureStartDate ||
+      !closureEndDate ||
+      closureEndDate < closureStartDate
+    ) {
+      setClosureError("Vælg en gyldig start- og slutdato.");
+      return;
+    }
+
+    setClosureSaving(true);
+
+    try {
+      const response = await fetch("/api/admin/planned-closures", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          start_date: closureStartDate,
+          end_date: closureEndDate,
+          message_da: closureMessageDa.trim() || null,
+          message_en: closureMessageEn.trim() || null,
+        }),
+      });
+
+      if (response.status === 401) {
+        router.replace("/auth");
+        return;
+      }
+
+      if (response.status === 403) {
+        router.replace("/");
+        return;
+      }
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Kunne ikke gemme lukningen.");
+      }
+
+      const savedClosure = data?.closure as PlannedClosure | undefined;
+
+      if (!savedClosure) {
+        throw new Error("Serveren returnerede ikke den gemte lukning.");
+      }
+
+      setPlannedClosures((current) =>
+        [...current, savedClosure].sort((a, b) =>
+          a.start_date.localeCompare(b.start_date),
+        ),
+      );
+
+      setClosureStartDate("");
+      setClosureEndDate("");
+      setClosureMessageDa("");
+      setClosureMessageEn("");
+
+      setClosureSuccess("Lukningen er gemt.");
+    } catch (error) {
+      setClosureError(
+        error instanceof Error ? error.message : "Kunne ikke gemme lukningen.",
+      );
+    } finally {
+      setClosureSaving(false);
+    }
+  }
+
+  async function handleCancelPlannedClosure(id: string) {
+    if (closureSaving) return;
+
+    const confirmed = window.confirm(
+      "Vil du annullere denne planlagte lukning?",
+    );
+
+    if (!confirmed) return;
+
+    setClosureSaving(true);
+    setClosureError("");
+    setClosureSuccess("");
+
+    try {
+      const response = await fetch("/api/admin/planned-closures", {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id }),
+      });
+
+      if (response.status === 401) {
+        router.replace("/auth");
+        return;
+      }
+
+      if (response.status === 403) {
+        router.replace("/");
+        return;
+      }
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Kunne ikke annullere lukningen.");
+      }
+
+      setPlannedClosures((current) =>
+        current.map((closure) =>
+          closure.id === id ? { ...closure, is_active: false } : closure,
+        ),
+      );
+
+      setClosureSuccess("Lukningen er annulleret.");
+    } catch (error) {
+      setClosureError(
+        error instanceof Error
+          ? error.message
+          : "Kunne ikke annullere lukningen.",
+      );
+    } finally {
+      setClosureSaving(false);
+    }
+  }
+
   return (
     <main className={styles.container}>
       <header className={styles.pageHeader}>
@@ -553,6 +898,124 @@ export default function OpeningHoursPage() {
 
         {overrideError && (
           <p className={styles.overrideError}>{overrideError}</p>
+        )}
+      </section>
+
+      <section className={styles.overrideCard}>
+        <div className={styles.overrideTop}>
+          <div>
+            <h2 className={styles.overrideTitle}>Planlagt lukning</h2>
+
+            <p className={styles.overrideSubtitle}>
+              Planlæg en eller flere lukkedage
+            </p>
+          </div>
+        </div>
+
+        <p className={styles.overrideDescription}>
+          Vælg en periode, hvor restauranten skal være lukket for både
+          afhentning og levering.
+        </p>
+
+        <div className={styles.overrideActions}>
+          <label className={styles.field}>
+            <span>Fra dato</span>
+            <input
+              type="date"
+              value={closureStartDate}
+              onChange={(event) => setClosureStartDate(event.target.value)}
+            />
+          </label>
+
+          <label className={styles.field}>
+            <span>Til dato (inklusive)</span>
+            <input
+              type="date"
+              min={closureStartDate || undefined}
+              value={closureEndDate}
+              onChange={(event) => setClosureEndDate(event.target.value)}
+            />
+          </label>
+        </div>
+
+        <label className={styles.field}>
+          <span>Besked på dansk (valgfri)</span>
+          <input
+            type="text"
+            maxLength={500}
+            placeholder="F.eks. Vi holder julelukket 🎄"
+            value={closureMessageDa}
+            onChange={(event) => setClosureMessageDa(event.target.value)}
+          />
+        </label>
+
+        <label className={styles.field}>
+          <span>Message in English (optional)</span>
+          <input
+            type="text"
+            maxLength={500}
+            placeholder="E.g. We are closed for Christmas"
+            value={closureMessageEn}
+            onChange={(event) => setClosureMessageEn(event.target.value)}
+          />
+        </label>
+
+        <div className={styles.overrideActions}>
+          <button
+            type="button"
+            className={styles.overrideButton}
+            disabled={closureSaving || !closureStartDate || !closureEndDate}
+            onClick={() => void handleSavePlannedClosure()}
+          >
+            {closureSaving ? "Gemmer..." : "Gem lukning"}
+          </button>
+        </div>
+
+        {closureError && (
+          <p className={styles.overrideError} role="alert">
+            {closureError}
+          </p>
+        )}
+
+        {closureSuccess && <p role="status">{closureSuccess}</p>}
+
+        {closureLoading && (
+          <p className={styles.overrideDescription}>
+            Henter planlagte lukninger...
+          </p>
+        )}
+
+        {!closureLoading && plannedClosures.length > 0 && (
+          <div className={styles.closureList}>
+            <h3 className={styles.overrideTitle}>Registrerede lukninger</h3>
+
+            {upcomingClosures.length > 0 ? (
+              upcomingClosures.map(renderClosureCard)
+            ) : (
+              <p className={styles.closureEmpty}>
+                Ingen aktive eller planlagte lukninger.
+              </p>
+            )}
+
+            {closureHistory.length > 0 && (
+              <details className={styles.closureHistory}>
+                <summary className={styles.historySummary}>
+                  <span className={styles.historyTitle}>
+                    Historik
+                    <span className={styles.historyCount}>
+                      {closureHistory.length}
+                    </span>
+                  </span>
+
+                  <span className={styles.historyArrow} aria-hidden="true" />
+                </summary>
+
+                <div className={styles.historyContent}>
+                  {closureHistory.map(renderClosureCard)}
+                </div>
+              </details>
+            )}
+          </div>
         )}
       </section>
 

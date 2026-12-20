@@ -25,10 +25,18 @@
 }
 
 /* ===== Dark Mode ===== */
-.dark .bar {
+:global(.dark) .bar {
     background-color: #1e1e1e;
     color: #f0f0f0;
     border-color: var(--green);
+}
+
+:global(.dark) .total {
+    color: #67d99a;
+}
+
+:global(.dark) .arrow {
+    color: #cccccc;
 }
 
 .content {

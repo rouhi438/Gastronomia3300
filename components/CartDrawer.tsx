@@ -31,6 +31,10 @@ import {
 } from "@/lib/delivery";
 import { useLocale, useTranslations } from "next-intl";
 import styles from "./CartDrawer.module.css";
+import type {
+  StoreServiceStatus as ServiceStatus,
+  StoreServiceStatuses as ServiceStatuses,
+} from "@/lib/store/getStoreStatus";
 
 const supabase = createClient();
 interface CartDrawerProps {
@@ -45,28 +49,6 @@ interface CustomerDetails {
   phone: string;
   email: string;
 }
-
-type ServiceType = "pickup" | "delivery";
-
-type ServiceStatus = {
-  serviceType: ServiceType;
-  status: "open" | "preorder" | "paused" | "closed";
-
-  canOrder: boolean;
-  canOrderAsap: boolean;
-  canSchedule: boolean;
-
-  message: string;
-
-  preorderStart: string;
-  openingTime: string;
-  closingTime: string;
-  firstScheduledTime: string;
-  lastScheduledTime: string;
-  slotIntervalMinutes: number;
-};
-
-type ServiceStatuses = Record<ServiceType, ServiceStatus>;
 
 const EMPTY_CUSTOMER_DETAILS: CustomerDetails = {
   name: "",
@@ -708,9 +690,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     availableTimes={availableTimes}
                     isAsapAvailable={isAsapAvailable}
                     deliveryDistance={deliveryDistance}
-                    serviceStatusMessage={
-                      selectedServiceStatus?.message ?? null
-                    }
+                    serviceStatus={selectedServiceStatus}
                     isScheduledSelectionOpen={
                       timeAvailability.isScheduledSelectionOpen
                     }
@@ -1190,7 +1170,7 @@ interface DetailsStepProps {
   requestedTime: ReturnType<typeof useCart>["requestedTime"];
   availableTimes: string[];
   isAsapAvailable: boolean;
-  serviceStatusMessage: string | null;
+  serviceStatus: ServiceStatus | null;
   isScheduledSelectionOpen: boolean;
   onRequestedTimeChange: ReturnType<typeof useCart>["setRequestedTime"];
 
@@ -1222,7 +1202,7 @@ function DetailsStep({
   deliveryAddress,
   deliveryDistance,
   isAsapAvailable,
-  serviceStatusMessage,
+  serviceStatus,
   isLoggedIn,
   loggedInLabel,
   formError,
@@ -1236,6 +1216,38 @@ function DetailsStep({
 }: DetailsStepProps) {
   const t = useTranslations("Cart");
   const locale = useLocale();
+
+  function getServiceStatusMessage() {
+    if (!serviceStatus) {
+      return t("time.hoursUnavailable");
+    }
+
+    if (serviceStatus.canOrder) {
+      return t("time.noMoreToday");
+    }
+
+    if (serviceStatus.closureSource === "planned") {
+      const notice = serviceStatus.plannedNotice;
+
+      const customMessage =
+        locale === "en" ? notice?.messageEn?.trim() : notice?.messageDa?.trim();
+
+      return (
+        customMessage ||
+        (locale === "en"
+          ? "Online ordering is temporarily unavailable."
+          : "Onlinebestilling er midlertidigt lukket.")
+      );
+    }
+
+    if (locale === "da") {
+      return serviceStatus.message;
+    }
+
+    return serviceStatus.status === "paused"
+      ? "This service is temporarily paused."
+      : "This service is currently closed.";
+  }
 
   const authRedirect =
     typeof window !== "undefined"
@@ -1290,7 +1302,7 @@ function DetailsStep({
         <div className={styles.timeOptions}>
           <label
             className={`${styles.timeOption} ${
-              requestedTime !== "asap" && requestedTime !== ""
+              isAsapAvailable && requestedTime === "asap"
                 ? styles.timeOptionActive
                 : ""
             }`}
@@ -1309,7 +1321,11 @@ function DetailsStep({
 
           <label
             className={`${styles.timeOption} ${
-              requestedTime !== "asap" ? styles.timeOptionActive : ""
+              isScheduledSelectionOpen &&
+              requestedTime !== "asap" &&
+              requestedTime !== ""
+                ? styles.timeOptionActive
+                : ""
             }`}
           >
             <input
@@ -1345,12 +1361,8 @@ function DetailsStep({
         )}
 
         {availableTimes.length === 0 && (
-          <div className={styles.timeStatusBox}>
-            {locale === "da" && serviceStatusMessage
-              ? serviceStatusMessage
-              : isScheduledSelectionOpen
-                ? t("time.noMoreToday")
-                : t("time.hoursUnavailable")}
+          <div className={styles.timeStatusBox} role="status">
+            {getServiceStatusMessage()}
           </div>
         )}
       </section>
