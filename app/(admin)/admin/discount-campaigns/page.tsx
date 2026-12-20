@@ -77,6 +77,21 @@ export default function DiscountCampaignsPage() {
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const updateTime = () => setNow(Date.now());
+
+    const interval = window.setInterval(updateTime, 30_000);
+
+    window.addEventListener("focus", updateTime);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", updateTime);
+    };
+  }, []);
+
   const loadCampaigns = useCallback(
     async (signal?: AbortSignal) => {
       const response = await fetch("/api/admin/discount-campaigns", {
@@ -436,7 +451,7 @@ export default function DiscountCampaignsPage() {
         {!loading && !error && (
           <div className={styles.campaignList}>
             {campaigns.map((campaign) => {
-              const status = getCampaignStatus(campaign, Date.now());
+              const status = getCampaignStatus(campaign, now);
 
               return (
                 <article key={campaign.id} className={styles.campaignCard}>
